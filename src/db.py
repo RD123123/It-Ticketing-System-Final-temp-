@@ -7,8 +7,10 @@ do not depend on the database.
 import os
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 import pymysql
+from dotenv import load_dotenv
 from pymysql.cursors import DictCursor
 
 # Spec schema (it-ticket-system-specs/db.md). IF NOT EXISTS keeps a restart
@@ -97,9 +99,13 @@ def config_from_env(database: str | None = None) -> DbConfig:
     """Read MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE.
 
     Host defaults to 127.0.0.1, port to 3306, user to tickets, and the
-    database name to tickets. The password has no default. Pass database to
-    use a different name (tests do this) while keeping the other settings.
+    database name to tickets. The password has no default. A repo-root .env
+    file is loaded first. Existing environment variables are kept, so a
+    password set by the shell, systemd, or CI is not replaced. Pass database
+    to use a different name (tests do this) while keeping the other settings.
     """
+    # src/db.py lives in src/, so parents[1] is the repo root.
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
     return DbConfig(
         host=os.environ.get("MYSQL_HOST", "127.0.0.1"),
         port=int(os.environ.get("MYSQL_PORT", "3306")),

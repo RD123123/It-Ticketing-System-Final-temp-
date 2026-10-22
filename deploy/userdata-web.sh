@@ -2,15 +2,13 @@
 # Paste this file into the web instance User data field. Cloud-init runs it
 # once as root on first boot. Output is written to /var/log/cloud-init-output.log.
 #
-# Launch the database instance first. For a console launch, set DB_HOST below
-# to that instance's private IP. CloudFormation exports DB_HOST before it runs
-# this script.
+# Launch the database instance first. Export DB_HOST and MYSQL_APP_PASSWORD
+# at the top of User data before this script runs. Do not commit the password.
 
 # Stop on the first failed command, unset variable, or failed command in a pipeline.
 set -euo pipefail
 
-# Console launch: set this to the database instance private IP.
-# CloudFormation sets DB_HOST in the environment, which wins over this default.
+# Set DB_HOST in the environment before this script runs. An empty value fails below.
 DB_HOST="${DB_HOST:-}"
 if [ -z "$DB_HOST" ]; then
   echo "DB_HOST is required (database instance private IP)" >&2
@@ -22,8 +20,12 @@ REPO_URL="https://github.com/cs390f26/it-ticket-system-monolith.git"
 
 APP_DIR=/home/ec2-user/it-ticket-system-monolith
 
-# Keep this password the same as deploy/userdata-db.sh and deploy/it-ticket-system.service.
-MYSQL_APP_PASSWORD='Tickets-390!'
+# Injected at launch. Same value as MYSQL_APP_PASSWORD on the database instance.
+# This script writes it to a mode-600 .env. It is not stored in git.
+if [ -z "${MYSQL_APP_PASSWORD:-}" ]; then
+  echo "MYSQL_APP_PASSWORD is required (tickets user password)" >&2
+  exit 1
+fi
 
 # Amazon Linux 2023. python3.12 is the version this app requires.
 yum install -y python3.12 git
@@ -39,6 +41,19 @@ python3.12 -m venv .venv
 
 # gunicorn and init_db run as ec2-user, so that user must own the app tree.
 chown -R ec2-user:ec2-user "$APP_DIR"
+
+# git ignores .env. systemd reads this file; the unit itself has no password.
+umask 077
+cat > "$APP_DIR/.env" <<EOF
+MYSQL_HOST=${DB_HOST}
+MYSQL_PORT=3306
+MYSQL_USER=tickets
+MYSQL_PASSWORD=${MYSQL_APP_PASSWORD}
+MYSQL_DATABASE=tickets
+EOF
+chown ec2-user:ec2-user "$APP_DIR/.env"
+chmod 600 "$APP_DIR/.env"
+umask 022
 
 # The database instance is up before this one, but MySQL may still be starting.
 ok=0
@@ -61,7 +76,6 @@ if [ "$ok" != 1 ]; then
   exit 1
 fi
 
-sed -i "s/^Environment=MYSQL_HOST=.*/Environment=MYSQL_HOST=${DB_HOST}/" deploy/it-ticket-system.service
 cp deploy/it-ticket-system.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now it-ticket-system.service

@@ -1,6 +1,7 @@
 flask
 gunicorn
 PyMySQL
+python-dotenv
 pytest
 pytest-cov
 setuptools

@@ -30,7 +30,8 @@ Cloud-init runs the script once, as root, on first boot of the database instance
 
 1. Install MySQL 8 from the MySQL community repo.
 2. Bind MySQL to `0.0.0.0` so the private network interface accepts connections. The security group is what blocks the internet.
-3. Create the `tickets` database and the `tickets`@`%` user.
+3. Read `MYSQL_APP_PASSWORD` and `MYSQL_ROOT_PASSWORD` from the environment. They must both be set, and they must be different. The script does not contain either password.
+4. Create the `tickets` database, set the root password, and create the `tickets`@`%` user with the app password.
 
 The database instance does not run the Flask app.
 
@@ -46,8 +47,9 @@ Cloud-init runs the script once, as root, on first boot of the web instance. The
 3. Clone `REPO_URL` into `/home/ec2-user/it-ticket-system-monolith`.
 4. Create a virtualenv and install `requirements.txt` plus this project (`pip install -e .`).
 5. Give the whole app directory to `ec2-user`.
-6. Retry `scripts/init_db.py` as `ec2-user` with `MYSQL_HOST` set to `DB_HOST`. MySQL may still be starting. The script creates the tables and loads `data/sample_data.json` when the database is empty.
-7. Write `DB_HOST` into `deploy/it-ticket-system.service` and start it. gunicorn listens on port 80 with one worker and calls `tickets.app:launch()`.
+6. Write `/home/ec2-user/it-ticket-system-monolith/.env` with mode 600, owned by `ec2-user`. That file holds the MySQL settings, including `MYSQL_PASSWORD` taken from `MYSQL_APP_PASSWORD`. It is not in git.
+7. Retry `scripts/init_db.py` as `ec2-user` with `MYSQL_HOST` set to `DB_HOST` and `MYSQL_PASSWORD` set from `MYSQL_APP_PASSWORD`. MySQL may still be starting. The script creates the tables and loads `data/sample_data.json` when the database is empty.
+8. Start `deploy/it-ticket-system.service`. gunicorn listens on port 80 with one worker and calls `tickets.app:launch()`. The unit reads the env file and does not contain the password.
 
 
 ## Launch in the AWS console
@@ -64,7 +66,14 @@ Use an AWS Academy Learner Lab session that is started, with the console open in
 * Then click 'Edit' next to network, scroll down, then click 'Add security group rule'
 * The type is MySQL/aurora, port: 3306, only from the web instance's security group. Do not open 3306 to `0.0.0.0/0`.
 * Storage: keep the default volume.
-* Advanced details, at the bottom: paste the full contents of `deploy/userdata-db.sh` into **User data**.
+* Advanced details, at the bottom: paste `deploy/userdata-db.sh` into **User data**. Above the script, set two different passwords. Do not commit them, and do not put them in the script in git:
+
+```bash
+export MYSQL_ROOT_PASSWORD='the-root-password-you-chose'
+export MYSQL_APP_PASSWORD='the-app-password-you-chose'
+```
+
+`MYSQL_APP_PASSWORD` is the `tickets` user. `MYSQL_ROOT_PASSWORD` is MySQL root. The web instance must use the same app password.
 * Make sure to get the private IP for the Web Instance's 'User data'
 
 Launch it. On the instance details page, copy the **private** IPv4 address.
@@ -77,15 +86,18 @@ Launch it. On the instance details page, copy the **private** IPv4 address.
 * Key pair: `vockey`.
 * Network settings: the same VPC. Allow **SSH (port 22)** and **HTTP (port 80)**. The app listens on port 80. Leave HTTPS off unless you add a certificate.
 * Storage: keep the default volume.
-* Advanced details: paste `deploy/userdata-web.sh` into **User data**. Replace `DB_HOST="${DB_HOST:-}"` near the top with the database private IP you copied:
+* Advanced details: paste `deploy/userdata-web.sh` into **User data**. Above the script, set the database private IP and the same app password you used on the database instance:
 
 ```bash
-DB_HOST="10.0.1.25"
+export DB_HOST="10.0.1.25"
+export MYSQL_APP_PASSWORD='the-app-password-you-chose'
 ```
+
+`10.0.1.25` is an example private IP. Use the address you copied. The script writes that password into a mode-600 `.env` on the instance. Do not commit the password.
 
 Boot finishes before the scripts do. Wait a few minutes, then open `http://WEB_PUBLIC_IP/` in a browser. You should see the help desk without using SSH. `http://WEB_PUBLIC_IP/health` returns `{"status":"ok"}` when the app can query the database.
 
-The public IP is on the web instance details page. It changes if you stop and start the instance. The private IP of the database instance can change too. If it does, update `MYSQL_HOST` in the web unit and restart gunicorn.
+The public IP is on the web instance details page. It changes if you stop and start the instance. The private IP of the database instance can change too. If it does, update `MYSQL_HOST` in `/home/ec2-user/it-ticket-system-monolith/.env` and restart gunicorn.
 
 
 ## If it does not come up
@@ -104,36 +116,3 @@ Checks on the **web** instance:
 * `sudo systemctl restart it-ticket-system` — restart after a code or config change
 
 On the **database** instance, `systemctl status mysqld` shows whether MySQL is running.
-
-
-## CloudFormation
-
-`deploy/cloudformation.yaml` builds both instances: a web security group for SSH and HTTP, a database security group for SSH and MySQL from the web group only, Amazon Linux 2023, and user data that downloads the two scripts from GitHub. It passes the database private IP to the web instance as `DB_HOST`. Push `userdata-db.sh` and `userdata-web.sh` to `main` before you create the stack.
-
-From the repo root, with the AWS CLI using your Learner Lab credentials:
-
-```bash
-aws cloudformation create-stack \
-  --stack-name it-ticket-system \
-  --template-body file://deploy/cloudformation.yaml \
-  --parameters ParameterKey=GitHubUsername,ParameterValue=cs390f26
-```
-
-Wait for the instances, then read their addresses. **CREATE_COMPLETE means the instances exist, not that user data has finished.**
-
-```bash
-aws cloudformation wait stack-create-complete --stack-name it-ticket-system
-aws cloudformation describe-stacks \
-  --stack-name it-ticket-system \
-  --query 'Stacks[0].Outputs' \
-  --output table
-```
-
-`WebPublicIP` is the site. `DatabasePrivateIP` is the address the app uses for MySQL.
-
-Delete the stack when you are done with it:
-
-```bash
-aws cloudformation delete-stack --stack-name it-ticket-system
-aws cloudformation wait stack-delete-complete --stack-name it-ticket-system
-```

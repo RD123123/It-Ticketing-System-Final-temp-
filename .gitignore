@@ -10,6 +10,7 @@ build/
 .coverage
 .ruff_cache/
 .env
+security.md
 db/
 *.db
 .DS_Store

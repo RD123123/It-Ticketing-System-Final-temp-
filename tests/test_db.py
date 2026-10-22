@@ -4,6 +4,12 @@ import db
 from db import UnavailableError
 
 
+def test_existing_mysql_password_is_not_replaced(monkeypatch):
+    """A password already in the environment wins over the repo-root .env file."""
+    monkeypatch.setenv("MYSQL_PASSWORD", "from-the-environment")
+    assert db.config_from_env().password == "from-the-environment"
+
+
 def test_failed_opening_note_does_not_leave_a_ticket(mysql_config):
     conn = db.connect(mysql_config)
     try:

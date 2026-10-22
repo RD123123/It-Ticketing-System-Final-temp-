@@ -9,7 +9,7 @@ Uses the same settings as the app:
     MYSQL_HOST         MySQL host (default 127.0.0.1)
     MYSQL_PORT         MySQL port (default 3306)
     MYSQL_USER         MySQL user (default tickets)
-    MYSQL_PASSWORD     MySQL password (no default)
+    MYSQL_PASSWORD     MySQL password (no default; repo-root .env if unset)
     MYSQL_DATABASE     database name (default tickets)
     TICKETS_DATA_FILE  sample data JSON (default data/sample_data.json)
 
