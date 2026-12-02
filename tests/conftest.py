@@ -8,7 +8,7 @@ from tickets.tickets import TicketApp
 
 
 @pytest.fixture
-def mysql_config():
+def postgres_config():
     """A private database for one test, dropped when the test ends."""
     config = db.config_from_env(database=f"tickets_test_{uuid.uuid4().hex}")
     yield config
@@ -16,14 +16,14 @@ def mysql_config():
 
 
 @pytest.fixture
-def ticket_app(mysql_config):
+def ticket_app(postgres_config):
     """A fresh TicketApp seeded with the sample data for every test."""
-    return TicketApp.from_file(DEFAULT_DATA_FILE, mysql_config)
+    return TicketApp.from_file(DEFAULT_DATA_FILE, postgres_config)
 
 
 @pytest.fixture
-def empty_app(mysql_config):
-    return TicketApp.empty(mysql_config)
+def empty_app(postgres_config):
+    return TicketApp.empty(postgres_config)
 
 
 @pytest.fixture

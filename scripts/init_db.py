@@ -1,4 +1,4 @@
-"""Create the MySQL tables and load the sample data.
+"""Create the PostgreSQL tables and load the sample data.
 
 Usage (from the repo root, with the virtual environment active):
 
@@ -6,12 +6,12 @@ Usage (from the repo root, with the virtual environment active):
     python scripts/init_db.py --reset   # drop the tables, then start fresh
 
 Uses the same settings as the app:
-    MYSQL_HOST         MySQL host (default 127.0.0.1)
-    MYSQL_PORT         MySQL port (default 3306)
-    MYSQL_USER         MySQL user (default tickets)
-    MYSQL_PASSWORD     MySQL password (no default; repo-root .env if unset)
-    MYSQL_DATABASE     database name (default tickets)
-    TICKETS_DATA_FILE  sample data JSON (default data/sample_data.json)
+    POSTGRES_HOST         PostgreSQL host (default 127.0.0.1)
+    POSTGRES_PORT         PostgreSQL port (default 5432)
+    POSTGRES_USER         PostgreSQL user (default tickets)
+    POSTGRES_PASSWORD     PostgreSQL password (no default; repo-root .env if unset)
+    POSTGRES_DATABASE     database name (default tickets)
+    TICKETS_DATA_FILE     sample data JSON (default data/sample_data.json)
 
 Safe to run more than once: without --reset it never removes existing tickets.
 """

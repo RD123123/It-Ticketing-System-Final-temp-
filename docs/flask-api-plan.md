@@ -1,6 +1,6 @@
 # Flask API server plan
 
-This plan is finished. The running system stores tickets in MySQL 8. In production the Flask app and MySQL run on separate EC2 instances. See [Design](design.md), [Development setup](development.md), and [Deploy on EC2](deploy.md) for how it works now.
+This plan is finished. The running system stores tickets in PostgreSQL 15. In production the Flask app and PostgreSQL run on one EC2 instance. See [Design](design.md), [Development setup](development.md), and [Deploy on EC2](deploy.md) for how it works now.
 
 The notes below are the original build plan. Early phases used an in-memory list and did not deploy the database. That is not how the app works anymore.
 

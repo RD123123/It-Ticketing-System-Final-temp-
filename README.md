@@ -14,7 +14,7 @@ Institution: Moravian University
 
 This is the monolithic implementation of the IT ticket system. See the [specs repository](https://github.com/cs390f26/it-ticket-system-specs) for the use cases, API, database schema, sample data, and UI mockups.
 
-The application is one Flask codebase. In production the web server and MySQL run on separate EC2 instances in the same VPC. The web instance reaches MySQL at the database instance's private IP.
+The application is one Flask codebase. In production gunicorn and PostgreSQL run on one EC2 instance. The app connects to PostgreSQL at `127.0.0.1`.
 
 Users can:
 
@@ -28,7 +28,7 @@ Users can:
 | Doc | Contents |
 |-----|----------|
 | [Development setup](docs/development.md) | Virtual environment, install, run the app, run the tests |
-| [Deploy on EC2](docs/deploy.md) | Web instance and MySQL instance in the same VPC |
+| [Deploy on EC2](docs/deploy.md) | One EC2 instance running gunicorn and PostgreSQL |
 | [Design](docs/design.md) | Layers, data representations, and how data flows for each page |
 | [Flask API plan](docs/flask-api-plan.md) | Finished build plan. Current behavior is in Design |
 
@@ -42,4 +42,4 @@ pip install -e .
 python -m tickets.app
 ```
 
-MySQL 8 has to be running first, with the `MYSQL_*` settings in [Development setup](docs/development.md). Then open [http://127.0.0.1:5000](http://127.0.0.1:5000).
+PostgreSQL 15 has to be running first, with the `POSTGRES_*` settings in [Development setup](docs/development.md). Then open [http://127.0.0.1:5000](http://127.0.0.1:5000).

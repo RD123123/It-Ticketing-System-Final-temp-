@@ -13,46 +13,42 @@ pip install -e .               # install this project as the "tickets" package; 
 
 ## Create the database
 
-Install MySQL 8 and start it. On macOS with Homebrew:
+Install PostgreSQL 15 and start it. On macOS with Homebrew:
 
 ```bash
-brew install mysql
-brew services start mysql
+brew install postgresql@15
+brew services start postgresql@15
 ```
 
-Create the app user. The app connects over TCP to `127.0.0.1`, so the account is `'tickets'@'127.0.0.1'`. It needs `CREATE` so the app can create the database on first use.
+Create the app user. The app connects over TCP to `127.0.0.1`. The role needs `CREATEDB` so the app can create the database on first use, and it needs to connect to the `postgres` maintenance database to do that.
 
-Set `MYSQL_PASSWORD` in a `.env` file at the repo root. Do not commit that file. Use a password with no spaces or quotes. The other lines are optional; these are the defaults the app uses when they are omitted:
+Set `POSTGRES_PASSWORD` in a `.env` file at the repo root. Do not commit that file. Use a password with no spaces or quotes. The other lines are optional; these are the defaults the app uses when they are omitted:
 
 ```
-MYSQL_HOST=127.0.0.1
-MYSQL_PORT=3306
-MYSQL_USER=tickets
-MYSQL_PASSWORD=your-password
-MYSQL_DATABASE=tickets
+POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT=5432
+POSTGRES_USER=tickets
+POSTGRES_PASSWORD=your-password
+POSTGRES_DATABASE=tickets
 ```
 
-`your-password` above is a placeholder. Put the password you chose in `.env`, not in this doc. Then create the MySQL account with that same value. `ALTER USER` updates an account that already exists:
+`your-password` above is a placeholder. Put the password you chose in `.env`, not in this doc. Then create the PostgreSQL role with that same value. From the repo root:
 
 ```bash
-set -a
-. ./.env
-set +a
-
-mysql -u root <<SQL
-CREATE USER IF NOT EXISTS 'tickets'@'127.0.0.1' IDENTIFIED BY '${MYSQL_PASSWORD}';
-CREATE USER IF NOT EXISTS 'tickets'@'localhost' IDENTIFIED BY '${MYSQL_PASSWORD}';
-ALTER USER 'tickets'@'127.0.0.1' IDENTIFIED BY '${MYSQL_PASSWORD}';
-ALTER USER 'tickets'@'localhost' IDENTIFIED BY '${MYSQL_PASSWORD}';
-GRANT ALL PRIVILEGES ON tickets.* TO 'tickets'@'127.0.0.1';
-GRANT ALL PRIVILEGES ON tickets.* TO 'tickets'@'localhost';
-GRANT CREATE ON *.* TO 'tickets'@'127.0.0.1';
-GRANT CREATE ON *.* TO 'tickets'@'localhost';
-FLUSH PRIVILEGES;
-SQL
+bash scripts/create_tickets_role.sh
 ```
 
-The app and `scripts/init_db.py` load `.env` on their own. A `MYSQL_PASSWORD` that is already set in the environment wins over the file, so you do not need to export it again.
+The script connects through the local socket as your macOS user, the Homebrew superuser. It creates the `tickets` role with `LOGIN` and `CREATEDB`, or updates the password and `CREATEDB` when the role is already there, and grants that role connect rights on the `postgres` database. It looks for `psql` on `PATH`, then under Homebrew's `postgresql@15` prefix. Running it again is safe. It does not print the password.
+
+If a database named `tickets` already exists and some other role owns it, the script stops and prints that owner's name. PostgreSQL 15 only lets the database owner create tables in `public`. On a clean machine the database does not exist yet; `scripts/init_db.py` creates it as `tickets`.
+
+The server must accept password logins from `127.0.0.1`. Homebrew's `pg_hba.conf` often already does. If a connection is rejected, set the host rules for `127.0.0.1/32` and `::1/128` to `scram-sha-256` and reload PostgreSQL (`brew services restart postgresql@15`).
+
+The app and `scripts/init_db.py` load `.env` on their own. A `POSTGRES_PASSWORD` that is already set in the environment wins over the file, so you do not need to export it again. psycopg loads the `libpq` library that comes with this PostgreSQL install. Homebrew keeps that library inside the formula prefix. If importing psycopg reports that `libpq` was not found, point the dynamic linker at it for the shell you use to run the app and the tests:
+
+```bash
+export DYLD_LIBRARY_PATH="/opt/homebrew/opt/postgresql@15/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+```
 
 Then:
 
@@ -62,7 +58,7 @@ python scripts/init_db.py
 
 This creates the `tickets` database if needed, creates the `tickets` and `notes` tables, and loads the sample tickets from `data/sample_data.json`. Running it again is safe: it never removes tickets that are already saved.
 
-The app also does this on startup, so this step is optional locally. On EC2, the web instance runs it against the database instance during setup.
+The app also does this on startup, so this step is optional locally. On EC2, the instance runs it against PostgreSQL on `127.0.0.1` during setup.
 
 ### Reset the data
 
@@ -84,9 +80,9 @@ Open http://127.0.0.1:5000. Set `PORT` to use a different port, for example `POR
 
 On macOS, AirPlay Receiver also listens on port 5000 and answers with "403 Access denied". If you see that page, either turn off AirPlay Receiver (System Settings → General → AirDrop & Handoff) or use `PORT=5001`.
 
-On your own machine, tickets are stored in a local MySQL server. `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE` set that server (defaults `127.0.0.1`, `3306`, user `tickets`, database `tickets`). Set `MYSQL_PASSWORD` in `.env`. There is no default password. On startup the app creates the tables if needed and, when the database is empty, seeds it from `TICKETS_DATA_FILE` (default `data/sample_data.json`). A restart keeps saved tickets. `/health` checks that the database can be queried.
+On your own machine, tickets are stored in a local PostgreSQL server. `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DATABASE` set that server (defaults `127.0.0.1`, `5432`, user `tickets`, database `tickets`). Set `POSTGRES_PASSWORD` in `.env`. There is no default password. On startup the app creates the tables if needed and, when the database is empty, seeds it from `TICKETS_DATA_FILE` (default `data/sample_data.json`). A restart keeps saved tickets. `/health` checks that the database can be queried.
 
-In production, `MYSQL_HOST` on the web instance is the database instance's private IP. See [Deploy on EC2](deploy.md).
+In production, `POSTGRES_HOST` is `127.0.0.1` on the same EC2 instance as gunicorn. See [Deploy on EC2](deploy.md).
 
 Set `TICKETS_SHOW_ADS=0` to hide the just-for-fun ad slot.
 
@@ -100,7 +96,7 @@ gunicorn --workers 1 --bind 0.0.0.0:8000 "tickets.app:launch()"
 
 ## Run the tests
 
-Tests use the same MySQL server and `MYSQL_*` settings as the app. Each test creates its own database and drops it when the test ends.
+Tests use the same PostgreSQL server and `POSTGRES_*` settings as the app. Each test creates its own database and drops it when the test ends. The role needs `CREATEDB` for that.
 
 ```bash
 pytest
@@ -120,7 +116,8 @@ pytest --cov=tickets --cov=db --cov-report=term-missing --cov-fail-under=90
 - `src/tickets/tickets.py`: `TicketApp`, all ticket rules and validation.
 - `src/tickets/templates/`: Jinja pages. Each extends `base.html`.
 - `src/tickets/static/`: `styles.css` and `app.js` (shared fetch and formatting helpers).
-- `src/db.py`: MySQL schema, connection, and queries.
+- `src/db.py`: PostgreSQL schema, connection, and queries.
+- `scripts/create_tickets_role.sh`: creates or updates the local `tickets` PostgreSQL role from `.env`.
 - `scripts/init_db.py`: creates the tables and loads the sample data (`--reset` starts over).
 
 ## API quick check

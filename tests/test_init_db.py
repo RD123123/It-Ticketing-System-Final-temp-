@@ -13,11 +13,11 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "init_db.py"
 def _run(config, *args):
     env = {
         **os.environ,
-        "MYSQL_HOST": config.host,
-        "MYSQL_PORT": str(config.port),
-        "MYSQL_USER": config.user,
-        "MYSQL_PASSWORD": config.password,
-        "MYSQL_DATABASE": config.database,
+        "POSTGRES_HOST": config.host,
+        "POSTGRES_PORT": str(config.port),
+        "POSTGRES_USER": config.user,
+        "POSTGRES_PASSWORD": config.password,
+        "POSTGRES_DATABASE": config.database,
     }
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
@@ -43,14 +43,14 @@ def _sample_count():
         return len(json.load(f)["tickets"])
 
 
-def test_creates_tables_and_loads_sample_data(mysql_config):
-    _run(mysql_config)
-    assert _ticket_count(mysql_config) == _sample_count()
+def test_creates_tables_and_loads_sample_data(postgres_config):
+    _run(postgres_config)
+    assert _ticket_count(postgres_config) == _sample_count()
 
 
-def test_running_again_keeps_existing_tickets(mysql_config):
-    _run(mysql_config)
-    conn = db.connect(mysql_config)
+def test_running_again_keeps_existing_tickets(postgres_config):
+    _run(postgres_config)
+    conn = db.connect(postgres_config)
     try:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM notes WHERE ticket_id = %s", ("HD-1042",))
@@ -59,13 +59,13 @@ def test_running_again_keeps_existing_tickets(mysql_config):
     finally:
         conn.close()
 
-    _run(mysql_config)
-    assert _ticket_count(mysql_config) == _sample_count() - 1
+    _run(postgres_config)
+    assert _ticket_count(postgres_config) == _sample_count() - 1
 
 
-def test_reset_starts_fresh(mysql_config):
-    _run(mysql_config)
-    conn = db.connect(mysql_config)
+def test_reset_starts_fresh(postgres_config):
+    _run(postgres_config)
+    conn = db.connect(postgres_config)
     try:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM notes")
@@ -74,6 +74,6 @@ def test_reset_starts_fresh(mysql_config):
     finally:
         conn.close()
 
-    result = _run(mysql_config, "--reset")
+    result = _run(postgres_config, "--reset")
     assert "Reset" in result.stdout
-    assert _ticket_count(mysql_config) == _sample_count()
+    assert _ticket_count(postgres_config) == _sample_count()

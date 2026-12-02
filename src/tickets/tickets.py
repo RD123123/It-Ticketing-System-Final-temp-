@@ -78,7 +78,7 @@ STATUS_MESSAGE = "Status must be Open, In progress, or Resolved"
 class TicketApp:
     """Ticket rules for the help desk.
 
-    Rows live in MySQL. Validation stays here; queries stay in db.py.
+    Rows live in PostgreSQL. Validation stays here; queries stay in db.py.
     updated_at starts equal to created_at and changes only when the status
     is saved.
     """

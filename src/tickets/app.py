@@ -173,11 +173,11 @@ def create_app(ticket_app: TicketApp, show_ads: bool = True) -> Flask:
 def launch() -> Flask:
     """Build TicketApp + Flask app from environment settings (for gunicorn too).
 
-    MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE:
-    MySQL connection. Defaults are 127.0.0.1:3306, user tickets, database
+    POSTGRES_HOST, POSTGRES_PORT, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DATABASE:
+    PostgreSQL connection. Defaults are 127.0.0.1:5432, user tickets, database
     tickets. The password has no default. config_from_env() loads a repo-root
     .env and does not override variables that are already set. In production
-    MYSQL_HOST is the database instance's private IP.
+    POSTGRES_HOST is 127.0.0.1 on this instance.
     TICKETS_DATA_FILE: sample data JSON used only when that database is empty
     (defaults to data/sample_data.json in this repo).
     TICKETS_SHOW_ADS: set to 0 to hide the just-for-fun ad strip.

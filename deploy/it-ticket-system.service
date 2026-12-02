@@ -1,14 +1,14 @@
 [Unit]
 Description=IT ticket system (gunicorn)
-After=network-online.target
-Wants=network-online.target
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
 
 [Service]
 Type=simple
 User=ec2-user
 Group=ec2-user
 WorkingDirectory=/home/ec2-user/it-ticket-system-monolith
-# MYSQL_* settings, including the password, are in this file.
+# POSTGRES_* settings, including the password, are in this file.
 # userdata-web.sh creates it on boot with mode 600. It is not in git.
 EnvironmentFile=/home/ec2-user/it-ticket-system-monolith/.env
 # Bind to port 80 without running the whole process as root.

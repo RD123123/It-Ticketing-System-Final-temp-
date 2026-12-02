@@ -1,6 +1,6 @@
 flask
 gunicorn
-PyMySQL
+psycopg
 python-dotenv
 pytest
 pytest-cov
