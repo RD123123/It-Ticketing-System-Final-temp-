@@ -18,16 +18,19 @@ if [ -z "${POSTGRES_PASSWORD:-}" ]; then
   exit 1
 fi
 
-# Change this if the instance should clone a fork, and push that change before launch.
-REPO_URL="https://github.com/cs390f26/it-ticket-system-monolith.git"
+# This testing repo. Push before launch; the instance clones whatever is on GitHub.
+REPO_URL="https://github.com/RD123123/It-Ticketing-System-Final-temp-.git"
 
 APP_DIR=/home/ec2-user/it-ticket-system-monolith
 PG_DATA=/var/lib/pgsql/data
 
 # Amazon Linux 2023. python3.12 is the version this app requires.
+# python3.12-pip supplies ensurepip, which `python3.12 -m venv` needs.
 # postgresql15-server provides the database. postgresql15 provides psql and libpq,
 # which psycopg loads from the system.
-yum install -y python3.12 git postgresql15 postgresql15-server
+# Do not install the curl package. Amazon Linux already has curl-minimal,
+# and the full curl package conflicts with it. curl-minimal provides curl.
+yum install -y python3.12 python3.12-pip git postgresql15 postgresql15-server
 
 # The data directory and config files are created here. They do not exist before this.
 postgresql-setup --initdb
@@ -54,7 +57,16 @@ EOF
 chown postgres:postgres "$PG_DATA/pg_hba.conf"
 chmod 600 "$PG_DATA/pg_hba.conf"
 
-systemctl enable --now postgresql
+# AL2023's own packages use postgresql.service. Some installs use postgresql-15.
+if systemctl cat postgresql.service >/dev/null 2>&1; then
+  PG_UNIT=postgresql
+elif systemctl cat postgresql-15.service >/dev/null 2>&1; then
+  PG_UNIT=postgresql-15
+else
+  echo "PostgreSQL service unit was not installed" >&2
+  exit 1
+fi
+systemctl enable --now "$PG_UNIT"
 
 for _ in $(seq 1 30); do
   if sudo -u postgres pg_isready --quiet; then
@@ -118,6 +130,46 @@ if [ "$ok" != 1 ]; then
   exit 1
 fi
 
-cp deploy/it-ticket-system.service /etc/systemd/system/
+# Ports below 1024 normally require root. gunicorn runs as ec2-user.
+# This lets that user bind port 80. The file keeps the setting across reboots.
+sysctl -w net.ipv4.ip_unprivileged_port_start=80
+printf '%s\n' 'net.ipv4.ip_unprivileged_port_start=80' > /etc/sysctl.d/50-unprivileged-port.conf
+
+# Install the unit from this script. The cloned repo can be an older copy.
+cat > /etc/systemd/system/it-ticket-system.service <<EOF
+[Unit]
+Description=IT ticket system (gunicorn)
+After=network-online.target ${PG_UNIT}.service
+Wants=network-online.target ${PG_UNIT}.service
+
+[Service]
+Type=simple
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=${APP_DIR}
+EnvironmentFile=${APP_DIR}/.env
+ExecStart=${APP_DIR}/.venv/bin/gunicorn --workers 1 --bind 0.0.0.0:80 "tickets.app:launch()"
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 systemctl daemon-reload
 systemctl enable --now it-ticket-system.service
+
+health_ok=0
+for _ in $(seq 1 30); do
+  if curl -sf http://127.0.0.1/health >/dev/null; then
+    health_ok=1
+    break
+  fi
+  sleep 2
+done
+if [ "$health_ok" != 1 ]; then
+  echo "gunicorn did not answer on port 80" >&2
+  systemctl status it-ticket-system --no-pager || true
+  journalctl -u it-ticket-system --no-pager -n 50 || true
+  exit 1
+fi
