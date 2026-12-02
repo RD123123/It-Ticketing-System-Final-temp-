@@ -188,4 +188,5 @@ def launch() -> Flask:
 
 
 if __name__ == "__main__":
-    launch().run(debug=True, port=int(os.environ.get("PORT", "5000")))
+    # 5001: macOS AirPlay Receiver already binds port 5000.
+    launch().run(debug=True, port=int(os.environ.get("PORT", "5001")))

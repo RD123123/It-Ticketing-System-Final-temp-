@@ -76,9 +76,7 @@ python scripts/init_db.py --reset
 python -m tickets.app
 ```
 
-Open http://127.0.0.1:5000. Set `PORT` to use a different port, for example `PORT=5001 python -m tickets.app`.
-
-On macOS, AirPlay Receiver also listens on port 5000 and answers with "403 Access denied". If you see that page, either turn off AirPlay Receiver (System Settings → General → AirDrop & Handoff) or use `PORT=5001`.
+Open http://127.0.0.1:5001. The dev server uses 5001 because macOS AirPlay Receiver already listens on 5000 and answers with "403 Access denied". Set `PORT` to use a different port, for example `PORT=5002 python -m tickets.app`.
 
 On your own machine, tickets are stored in a local PostgreSQL server. `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DATABASE` set that server (defaults `127.0.0.1`, `5432`, user `tickets`, database `tickets`). Set `POSTGRES_PASSWORD` in `.env`. There is no default password. On startup the app creates the tables if needed and, when the database is empty, seeds it from `TICKETS_DATA_FILE` (default `data/sample_data.json`). A restart keeps saved tickets. `/health` checks that the database can be queried.
 
@@ -123,11 +121,11 @@ pytest --cov=tickets --cov=db --cov-report=term-missing --cov-fail-under=90
 ## API quick check
 
 ```bash
-curl 127.0.0.1:5000/tickets
-curl "127.0.0.1:5000/tickets?status=Open&priority=High"
-curl 127.0.0.1:5000/tickets/HD-1042
-curl -X POST 127.0.0.1:5000/tickets -H "Content-Type: application/json" \
+curl 127.0.0.1:5001/tickets
+curl "127.0.0.1:5001/tickets?status=Open&priority=High"
+curl 127.0.0.1:5001/tickets/HD-1042
+curl -X POST 127.0.0.1:5001/tickets -H "Content-Type: application/json" \
   -d '{"requesterName":"Sam","requesterEmail":"sam@college.edu","category":"Other","title":"Test","description":"Testing"}'
-curl -X PATCH 127.0.0.1:5000/tickets/HD-1042 -H "Content-Type: application/json" -d '{"status":"In progress"}'
-curl -X POST 127.0.0.1:5000/tickets/HD-1042/notes -H "Content-Type: application/json" -d '{"body":"Checked the access point."}'
+curl -X PATCH 127.0.0.1:5001/tickets/HD-1042 -H "Content-Type: application/json" -d '{"status":"In progress"}'
+curl -X POST 127.0.0.1:5001/tickets/HD-1042/notes -H "Content-Type: application/json" -d '{"body":"Checked the access point."}'
 ```

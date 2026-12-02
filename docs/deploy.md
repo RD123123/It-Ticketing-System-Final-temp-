@@ -55,9 +55,10 @@ Use an AWS Academy Learner Lab session that is started, with the console open in
 * Key pair: `vockey`, so you can SSH if something fails.
 * Network settings: allow **SSH (port 22)** and **HTTP (port 80)**. The app listens on port 80. Leave HTTPS off unless you add a certificate. Do not open port 5432.
 * Storage: keep the default volume.
-* Advanced details, at the bottom: paste `deploy/userdata-web.sh` into **User data**. Above the script, set the app password. Do not commit it, and do not put it in the script in git:
+* Advanced details, at the bottom: paste `deploy/userdata-web.sh` into **User data**. The first line must stay `#!/bin/bash`. Cloud-init runs user data as a shell script only when `#!` is the first line. On the next line, before `set -euo pipefail`, set the app password. Do not commit it, and do not put it in the script in git:
 
 ```bash
+#!/bin/bash
 export POSTGRES_PASSWORD='the-app-password-you-chose'
 ```
 

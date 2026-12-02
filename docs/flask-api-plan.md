@@ -83,4 +83,4 @@ This starts right after the API is working. The pages are ported from the mockup
 
 ## Run locally
 
-`pip install -e .` then `python -m tickets.app`, which serves on port 5000. Check it with curl, for example `curl localhost:5000/tickets`.
+`pip install -e .` then `python -m tickets.app`, which serves on port 5001. Check it with curl, for example `curl localhost:5001/tickets`.

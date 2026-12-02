@@ -2,8 +2,12 @@
 # Paste this file into the instance User data field. Cloud-init runs it
 # once as root on first boot. Output is written to /var/log/cloud-init-output.log.
 #
-# Export POSTGRES_PASSWORD at the top of User data before this script runs.
-# Do not commit the password. PostgreSQL and gunicorn run on this instance.
+# Keep this shebang as the first line. In the AWS console, insert the next
+# line immediately after it, before any other command. Do not put it above
+# the shebang, and do not commit the password into this file:
+#   export POSTGRES_PASSWORD='the-app-password-you-chose'
+#
+# PostgreSQL and gunicorn run on this instance.
 
 # Stop on the first failed command, unset variable, or failed command in a pipeline.
 set -euo pipefail
